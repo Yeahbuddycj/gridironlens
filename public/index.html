@@ -115,6 +115,13 @@ select,.pick input{height:44px;border-radius:3px;border:1px solid var(--line);ba
 .loading{padding:60px 20px;text-align:center;font:600 20px Oswald}
 @media(max-width:600px){.kpi .v{font-size:24px}.kpi{padding:8px 10px}table{font-size:13px}.top{gap:6px}.srch{order:3;flex-basis:100%;max-width:none}.bar{grid-template-columns:minmax(0,7em) minmax(0,1fr) 3.8em}}
 footer,footer.mute{background:var(--grit),#111;color:#c4c4c4;border-top:6px solid transparent;border-image:var(--hazard) 6}
+/* ? explanations */
+.qm{display:inline-grid;place-items:center;width:18px;height:18px;margin-left:5px;padding:0;border:1.5px solid currentColor;border-radius:50%;background:none;color:inherit;opacity:.6;font:700 11px/1 Sora;cursor:pointer;vertical-align:1px;position:relative;text-transform:none}
+.qm::before{content:"";position:absolute;inset:-13px}
+.qm:hover,.qm[aria-expanded=true]{opacity:1;background:var(--yel);color:#111;border-color:var(--yel)}
+#tip{position:fixed;z-index:60;max-width:min(320px,calc(100vw - 24px));background:#111;color:#F5F5F2;border-top:3px solid var(--yel);border-radius:3px;padding:12px 14px;font:14px/1.45 Sora;box-shadow:0 10px 30px #0007}
+#tip b{display:block;font:600 16px Oswald;text-transform:uppercase;margin-bottom:4px;color:var(--yel)}
+#tip i{display:block;margin-top:6px;font-style:normal;color:#bdbdbd;font-size:13px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -127,11 +134,12 @@ footer,footer.mute{background:var(--grit),#111;color:#c4c4c4;border-top:6px soli
 <main id="app"><div class="loading" id="load">Loading the 2026 season…</div></main>
 <div class="sheet" id="ios" role="dialog" aria-modal="true" aria-label="Install on iPhone"><div class="in" style="max-width:420px;padding:22px"><h2>Add Gridiron Lens to your Home Screen</h2><ol style="padding-left:1.2em;margin:0 0 16px"><li>Tap the <b>Share</b> button (the square with an arrow) in Safari's toolbar.</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>. It opens full-screen like a normal app.</li></ol><p class="sm mute">On iPhone this only works from Safari. In Chrome on iPhone, use the Share button in the address bar instead.</p><button class="instb" id="iosx" style="background:var(--ink);color:var(--bg)">Got it</button></div></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Player detail"><div class="in" id="sheetIn"></div></div>
-<footer class="band sm mute"><div class="wrap" id="foot">Data: nflverse (play-by-play, weekly player and team stats, snap counts, depth charts, injury reports).</div></footer>
+<footer class="band sm mute"><div class="wrap" id="foot">Data: nflverse</div></footer>
+<div id="tip" role="tooltip" hidden></div>
 <script>
 {
 // weekly row fields from build.py
-const APPV='2026.12.05-6';
+const APPV='2026.12.05-7';
 const F={wk:0,opp:1,snap:2,cmp:3,att:4,pyd:5,ptd:6,int:7,car:8,ryd:9,rtd:10,tgt:11,rec:12,recyd:13,rectd:14,rzT:15,rzC:16,rzTD:17,ppr:18,tkl:19,sck:20,dint:21,pd:22,tPA:23,tCar:24,tRzP:25,tRzR:26,air:27,epa:28,tm:29};
 const SUM=['cmp','att','pyd','ptd','int','car','ryd','rtd','tgt','rec','recyd','rectd','rzT','rzC','rzTD','ppr','tkl','sck','dint','pd','tPA','tCar','tRzP','tRzR','air','epa'];
 let D,P,T,TEAMS;const $=s=>document.querySelector(s);
@@ -403,13 +411,51 @@ document.addEventListener('click',e=>{const p=e.target.closest('[data-p]');if(p)
   const rp=e.target.closest('[data-rpos]');if(rp){rpos=rp.dataset.rpos;$('#app').innerHTML=risers();return}
   const ck=e.target.closest('[data-ck]');if(ck){if(cmp.kind!==ck.dataset.ck){cmp.kind=ck.dataset.ck;cmp.a=cmp.b=null}render();return}
   if(e.target.id==='sheet')closeSheet()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#sheet').classList.contains('show'))closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#tip').hidden){hideTip();return}if($('#sheet').classList.contains('show'))closeSheet()}});
+
+// ---------- ? explanations ----------
+const GLOSS={
+ ppr:['PPR points per game','Fantasy points per game in PPR (point-per-reception) scoring: 1 per catch, 1 per 10 rushing or receiving yards, 1 per 25 passing yards, 6 per rushing/receiving TD, 4 per passing TD, −2 per interception or lost fumble. Averaged over games played.','~15+ is a solid starter; 20+ is elite.'],
+ opp:['Opportunity share','The share of the team’s plays that went to this player: (targets + carries) ÷ (team pass attempts + carries), in games he played.','Usage moves before production. A rising share often comes before a breakout.'],
+ tgt:['Target share','Targets ÷ team pass attempts, in games he played. How much of the passing game runs through him.','25%+ is a true No. 1 receiver.'],
+ car:['Carry share','Carries ÷ team rushing attempts, in games he played.','60%+ means a workhorse back.'],
+ rz:['Red-zone share','Targets + carries inside the opponent’s 20 ÷ the team’s red-zone plays. The best single predictor of touchdowns.',''],
+ rztd:['Red-zone TD rate','The share of trips inside the opponent’s 20 that end in a touchdown rather than a field goal or turnover. For a defense, lower is better.','League average is roughly 55–60%.'],
+ epa:['EPA (expected points added)','How much each play changed the expected points on that drive, based on down, distance and field position. Shown per 100 plays.','Offense: higher is better. Defense: lower (more negative) is better.'],
+ snap:['Snap share','The percentage of the team’s offensive (or defensive) plays the player was on the field for.',''],
+ passr:['Pass rate','Pass plays ÷ all pass and run plays. A run-heavy team funnels more opportunity to its backs.',''],
+ air:['Air yards','How far the ball travelled past the line of scrimmage on throws to him, caught or not. Shows how deep he’s being used.',''],
+ sr:['Success rate','The share of plays that kept the offense on schedule: 40% of the yards needed on 1st down, 60% on 2nd, all of it on 3rd and 4th. For a defense, lower is better.',''],
+ imp:['Defensive impact','tackles + 4 × sacks + 4 × interceptions + passes defended, per game. A simple way to compare defenders’ involvement.',''],
+ dst:['Team defense fantasy points','Standard D/ST scoring per game: sack 1, takeaway 2, defensive or return TD 6, safety 2, plus 10 to −4 depending on points allowed.',''],
+ tk:['Takeaways','Interceptions plus fumbles recovered from the opponent.',''],
+ pd:['Passes defended','Passes the defender broke up or intercepted.',''],
+ scrim:['Scrimmage yards','Rushing yards + receiving yards.',''],
+ trend:['Last 3 vs before','Compares the player’s last 3 games with the rest of his season, so you can see who is trending up or down right now.',''],
+ dc:['Likely fill-in','When a starter is listed Out, Doubtful or on IR, the first healthy player below him on the official depth chart.','']};
+const QPAT=[[/PPR/i,'ppr'],[/opp(ortunity)? share|^opp%$|who gets the ball|opportunity share/i,'opp'],[/target share|tgt share/i,'tgt'],[/carry share/i,'car'],
+ [/red-zone share|red-zone opportunity|^rz opp$|^rz$/i,'rz'],[/red-zone td|trips ending|opponent rz td/i,'rztd'],[/EPA/,'epa'],[/snap/i,'snap'],[/pass rate|play-calling/i,'passr'],
+ [/air yds|air yards/i,'air'],[/success rate/i,'sr'],[/impact/i,'imp'],[/^pts\/g before$/i,'dst'],[/takeaway|sacks\+to/i,'tk'],[/^pd$|passes defended|int\/pd|int\+pd/i,'pd'],
+ [/scrimmage yds/i,'scrim'],[/last 3|share change/i,'trend'],[/depth & next up|likely fill-in/i,'dc']];
+function decorate(root){root.querySelectorAll?.('th,.kpi .l,h3,.vs .l,.qlbl').forEach(el=>{if(el.dataset.qd)return;el.dataset.qd=1;
+  if(el.closest('#tip'))return;const t=el.textContent.trim();const m=QPAT.find(([re])=>re.test(t));if(!m)return;
+  const b=document.createElement('button');b.className='qm';b.type='button';b.dataset.q=m[1];b.textContent='?';b.setAttribute('aria-label','What is '+GLOSS[m[1]][0]+'?');b.setAttribute('aria-expanded','false');el.appendChild(b)})}
+const qObs=new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1&&!n.classList?.contains('qm'))decorate(n.parentElement||n)});
+qObs.observe(document.body,{childList:true,subtree:true});decorate(document.body);
+let tipFor=null;
+function hideTip(){const t=$('#tip');t.hidden=true;if(tipFor){tipFor.setAttribute('aria-expanded','false');tipFor=null}}
+function showTip(btn){const g=GLOSS[btn.dataset.q];if(!g)return;if(tipFor===btn){hideTip();return}hideTip();const t=$('#tip');
+  t.innerHTML=`<b>${esc(g[0])}</b>${esc(g[1])}${g[2]?`<i>${esc(g[2])}</i>`:''}`;t.hidden=false;tipFor=btn;btn.setAttribute('aria-expanded','true');
+  const r=btn.getBoundingClientRect(),w=t.offsetWidth,h=t.offsetHeight;let x=Math.min(Math.max(12,r.left+r.width/2-w/2),innerWidth-w-12),y=r.bottom+8;if(y+h>innerHeight-12)y=Math.max(12,r.top-h-8);
+  t.style.left=x+'px';t.style.top=y+'px'}
+document.addEventListener('click',e=>{const q=e.target.closest('.qm');if(q){e.preventDefault();e.stopPropagation();showTip(q);return}if(!e.target.closest('#tip'))hideTip()},true);
+addEventListener('scroll',hideTip,{passive:true,capture:true});addEventListener('resize',hideTip);
 window.addEventListener('hashchange',render);
 
 async function load(){const el=$('#load');try{const r=await fetch('data.json');const rd=r.body.getReader();const ch=[];let n=0;
   for(;;){const{done,value}=await rd.read();if(done)break;ch.push(value);n+=value.length;el.textContent=`Loading the 2026 season… ${(n/1048576).toFixed(1)} MB`}
   D=JSON.parse(new TextDecoder().decode(await new Blob(ch).arrayBuffer()));P=D.players;T=D.teams;TEAMS=Object.keys(T).sort();
-  $('#foot').textContent=`App version ${APPV}. Data: nflverse — play-by-play, weekly player and team stats, snap counts, depth charts (as of ${D.depthAsOf}) and injury reports. Regular season ${D.season} through Week ${D.week}; built ${D.built}. Opportunity share = (targets + carries) ÷ (team pass attempts + carries) in games played.`;
+  $('#foot').textContent=`Data: nflverse · through Week ${D.week} · v${APPV}`;
   buildIdx();picker($('#q'),$('#qres'),null,h=>{$('#q').value='';location.hash=h.k==='t'?`t-${h.id}-field`:'p-'+h.id});render()}
   catch(err){el.textContent='Could not load the season data. Reload to try again.';console.error(err)}}
 load();

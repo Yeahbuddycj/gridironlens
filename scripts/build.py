@@ -51,6 +51,8 @@ WEEK = int(stats.week.max())
 TEAMS = sorted(tst.team.unique())
 tinfo = teams_df.set_index("team_abbr")
 teams = {}
+# Primary/secondary colour overrides where nflverse's primary isn't the colour fans know the team by.
+COLOR_OVERRIDES = {"DEN": ("#FB4F14", "#002244")}
 played = games.dropna(subset=["home_score"])
 for t in TEAMS:
     r = tinfo.loc[t]
@@ -66,7 +68,8 @@ for t in TEAMS:
         w += s > o; l += s < o; tie += s == o
         g.append([int(x.week), opp, int(home), s, o])
     teams[t] = dict(n=r.team_name, nick=r.team_nick, conf=r.team_conf, div=r.team_division,
-                    c1=r.team_color, c2=r.team_color2, rec=[w, l, tie], pf=pf, pa=pa, g=g)
+                    c1=COLOR_OVERRIDES.get(t, (r.team_color,))[0],
+                    c2=COLOR_OVERRIDES.get(t, (None, r.team_color2))[1], rec=[w, l, tie], pf=pf, pa=pa, g=g)
 
 # team-level offense/defense season totals
 plays = pbp[pbp.play_type.isin(["pass", "run"])]
