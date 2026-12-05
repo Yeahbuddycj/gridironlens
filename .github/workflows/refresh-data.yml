@@ -1,0 +1,42 @@
+name: Refresh season data
+
+on:
+  schedule:
+    # Tuesdays 14:23 UTC: after Monday Night Football, once nflverse has updated.
+    - cron: "23 14 * * 2"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r scripts/requirements.txt
+      - run: python scripts/build.py raw
+      - name: Commit data.json if it changed
+        id: commit
+        run: |
+          if git diff --quiet public/data.json; then echo "No changes"; exit 0; fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          # Commit as the repo owner so Vercel deploys the refresh automatically.
+          git config user.name "Yeahbuddycj"
+          git config user.email "cjromerofficial@gmail.com"
+          git add public/data.json
+          git commit -m "Refresh season data ($(date -u +%Y-%m-%d))"
+          git push
+      # Pushes made with the workflow token don't start other workflows,
+      # so call the Vercel deploy hook here too.
+      - name: Trigger Vercel deploy hook
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then echo "::warning::VERCEL_DEPLOY_HOOK secret is not set; skipping."; exit 0; fi
+          curl -fsS -X POST "$HOOK" > /dev/null && echo "Vercel deploy triggered"
